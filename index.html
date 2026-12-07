@@ -224,7 +224,7 @@ let state = 'start', time = 0, clock = GAME_TIME, goals = 0, best = +(localStora
 let tyson, puck, goalie, defs, cupcake, cupTimer, particles, floaters, pause, lamp, shake, hatTrickDone, shots, saves, cupsEaten, lastSec;
 
 function newTyson() { return { x: 50, y: 128, vx: 0, vy: 0, face: -Math.PI / 2, dirX: 1, stun: 0, rush: 0, r: 4, stride: 0, shootAnim: 0 }; }
-function newDef(i) { const spots = [[35, 62], [65, 62], [50, 45]]; const s = spots[i % 3]; return { x: s[0], y: s[1], vx: 0, vy: 0, r: 3.8, cool: 0.8, hold: 0, dirX: 1, stride: rand(0, 6), idx: i, dumpX: rand(15, 85) }; }
+function newDef(i) { const spots = [[35, 62], [65, 62], [50, 45], [50, 92]]; const s = spots[i % 4]; return { x: s[0], y: s[1], vx: 0, vy: 0, r: 3.8, cool: 0.8, hold: 0, dirX: 1, stride: rand(0, 6), idx: i, dumpX: rand(15, 85) }; }
 
 function resetGame() {
   goals = 0; clock = GAME_TIME; shots = 0; saves = 0; cupsEaten = 0; hatTrickDone = false; lastSec = GAME_TIME;
@@ -236,7 +236,7 @@ function resetGame() {
 }
 function faceoff() {
   tyson = Object.assign(tyson || {}, newTyson());
-  const n = Math.min(3, 1 + Math.floor(goals / 2));
+  const n = Math.min(4, 2 + Math.floor(goals / 2));
   defs = []; for (let i = 0; i < n; i++) defs.push(newDef(i));
   puck = { x: 50, y: 123, vx: 0, vy: 0, r: 1.4, owner: tyson, cool: 0, lastHit: 0, trail: [] };
   goalie.x = 50; goalie.cover = 0;
@@ -457,7 +457,7 @@ function update(dt) {
     goalie.cover -= dt; puck.x = goalie.x; puck.y = goalie.y + 2.5; puck.vx = puck.vy = 0;
     if (goalie.cover <= 0) { const side = Math.random() < .5 ? -1 : 1; puck.owner = null; puck.vx = side * 70; puck.vy = 55; puck.cool = .2; sfx.pass(); }
   } else {
-    const gs = Math.min(46, 19 + goals * 2.6);
+    const gs = Math.min(43, 18 + goals * 2.4);
     let tx = clamp(puck.x, POST_L + 1.5, POST_R - 1.5);
     if (puck.y > 70) tx = 50 + (tx - 50) * .4;
     goalie.wob += dt;
@@ -489,12 +489,12 @@ function update(dt) {
       }
       // goalie
       const gdx = puck.x - goalie.x, gdy = (puck.y - goalie.y) * 1.25, gd = Math.hypot(gdx, gdy);
-      if (gd < 5.6) {
+      if (gd < 5.4) {
         const v = Math.hypot(puck.vx, puck.vy);
-        if (v < 50 || (v < 95 && Math.random() < .35)) { goalie.cover = .9; puck.vx = puck.vy = 0; if (v > 30) { saves++; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['Save!', 'Glove save!', 'Robbed!']), '#9fd0ff'); goalie.save = .6; sfx.save(); } break; }
+        if (v < 45 || (v < 88 && Math.random() < .3)) { goalie.cover = .9; puck.vx = puck.vy = 0; if (v > 30) { saves++; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['Save!', 'Glove save!', 'Robbed!']), '#9fd0ff'); goalie.save = .6; sfx.save(); } break; }
         const nx = gdx / gd, ny = gdy / gd, vn = puck.vx * nx + puck.vy * ny;
         if (vn < 0) { puck.vx -= 1.6 * vn * nx; puck.vy -= 1.6 * vn * ny; puck.vx *= .55; puck.vy *= .55; puck.vy = Math.abs(puck.vy) + 15; }
-        puck.x = goalie.x + nx * 5.7; puck.y = goalie.y + ny * 5.7 / 1.25;
+        puck.x = goalie.x + nx * 5.5; puck.y = goalie.y + ny * 5.5 / 1.25;
         saves++; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['SAVE!', 'Denied! 🐧', 'Pad save!', 'Not today!']), '#9fd0ff');
         goalie.save = .6; sfx.save(); sparks(puck.x, puck.y, 10, ['#fff', '#9fd0ff'], 30);
         break;
