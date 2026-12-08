@@ -643,7 +643,7 @@ function drawTyson() {
   const stickAng = Math.atan2(Math.sin(t.face) * .6 + .4, Math.cos(t.face));
   const blade = { x: Math.cos(t.face) * 4.6 * s, y: (Math.sin(t.face) * 3 + 1.2) * s };
   const drawStick = () => {
-    const hx = f * 3.3 * s, hy = -4.9 * s - bob;
+    const hx = f * 5.6 * s, hy = -8.2 * s - bob;
     const wind = t.shootAnim > 0 ? Math.sin(t.shootAnim / .25 * Math.PI) * 2.5 * s : 0;
     const bx = blade.x - wind * Math.cos(t.face), by = blade.y - s * .4 - wind * Math.sin(t.face);
     ctx.lineCap = 'round';
@@ -651,35 +651,47 @@ function drawTyson() {
     ctx.strokeStyle = '#f3e2bd'; ctx.lineWidth = s * 1.0; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(bx, by); ctx.stroke();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 2.1; ctx.beginPath(); ctx.moveTo(bx - f * s * 1.8, by + s * .1); ctx.lineTo(bx + f * s * .8, by + s * .1); ctx.stroke();
     ctx.strokeStyle = '#111'; ctx.lineWidth = s * 1.3; ctx.beginPath(); ctx.moveTo(bx - f * s * 1.8, by + s * .1); ctx.lineTo(bx + f * s * .8, by + s * .1); ctx.stroke();
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(hx, hy, s * 1.05, 0, 7); ctx.fill(); ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(hx - s * .9, hy + s * .5, s * 1.8, s * .4);
+    // arm comes down from the bust's shoulder to the glove
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = s * 2.9; ctx.beginPath(); ctx.moveTo(f * s * 5.2, -s * 12.4 - bob); ctx.lineTo(hx, hy - s * .6); ctx.stroke();
+    ctx.strokeStyle = JERSEY; ctx.lineWidth = s * 2.2; ctx.beginPath(); ctx.moveTo(f * s * 5.2, -s * 12.4 - bob); ctx.lineTo(hx, hy - s * .6); ctx.stroke();
+    { const ax = f * s * 5.2, ay = -s * 12.4 - bob, ex = hx, ey = hy - s * .6; ctx.strokeStyle = JERSEY_TRIM; ctx.lineWidth = s * 2.2; ctx.beginPath(); ctx.moveTo(ex + (ax - ex) * .28, ey + (ay - ey) * .28); ctx.lineTo(ex + (ax - ex) * .4, ey + (ay - ey) * .4); ctx.stroke(); }
+    // hockey glove gripping the stick
+    ctx.fillStyle = '#111'; rr(hx - s * 1.3, hy - s * 1.2, s * 2.6, s * 2.3, s * .8); ctx.fill();
+    ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(hx - s * 1.3, hy - s * 1.25, s * 2.6, s * .5);
+    ctx.fillStyle = '#333'; ctx.fillRect(hx - s * .9, hy + s * .1, s * 1.8, s * .25);
   };
   ctx.rotate(lean);
-  drawSkates(s, t.stride);
-  // pants + legs
-  ctx.fillStyle = PANTS; rr(-s * 2.2, -s * 4.4 - bob, s * 4.4, s * 2.4, s * .8); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(-s * 2, -s * 2.2 - bob * .5, s * 1.4, s * 1.4); ctx.fillRect(s * .6, -s * 2.2 - bob * .5, s * 1.4, s * 1.4);
-  ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(-s * 2, -s * 1.5 - bob * .3, s * 1.4, s * .5); ctx.fillRect(s * .6, -s * 1.5 - bob * .3, s * 1.4, s * .5);
-  // jersey
-  ctx.fillStyle = JERSEY; rr(-s * 3, -s * 8.6 - bob, s * 6, s * 4.8, s * 1.4); ctx.fill();
-  ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(-s * 3, -s * 4.35 - bob, s * 6, s * .55);
-  ctx.fillStyle = JERSEY_TRIM; ctx.beginPath(); ctx.moveTo(-s * 1.2, -s * 8.6 - bob); ctx.lineTo(s * 1.2, -s * 8.6 - bob); ctx.lineTo(0, -s * 7.6 - bob); ctx.closePath(); ctx.fill();
-  // sleeves + gloves
-  ctx.fillStyle = JERSEY; rr(-s * 4.1, -s * 8.2 - bob, s * 1.6, s * 3.2, s * .7); ctx.fill(); rr(s * 2.5, -s * 8.2 - bob, s * 1.6, s * 3.2, s * .7); ctx.fill();
-  ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(-s * 4.1, -s * 6.3, s * 1.6, s * .6); ctx.fillRect(s * 2.5, -s * 6.3, s * 1.6, s * .6);
-  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-s * 3.3, -s * 4.9 - bob, s * .95, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(s * 3.3, -s * 4.9 - bob, s * .95, 0, 7); ctx.fill();
-  ctx.textAlign = 'center'; ctx.font = `900 ${s * 2.7}px "Trebuchet MS", sans-serif`;
-  ctx.font = `900 ${s * 2.3}px "Trebuchet MS", sans-serif`;
-  ctx.lineWidth = s * .45; ctx.strokeStyle = JERSEY_TRIM; ctx.strokeText(JERSEY_NUM, 0, -s * 4.5 - bob);
-  ctx.fillStyle = '#fff'; ctx.fillText(JERSEY_NUM, 0, -s * 4.5 - bob);
+  // ---- lower body: real hockey proportions so the legs match the big emote bust ----
+  const a = Math.sin(t.stride);
+  const legs = [[-1, a], [1, -a]];
+  for (const [side, ph] of legs) {
+    const lx = side * s * 2.1 + ph * s * .7, lift = Math.max(0, -ph) * s * .6;
+    // skate boot + blade
+    ctx.fillStyle = '#1b1b1b'; rr(lx - s * 1.7, -s * 1.9 - lift, s * 3.4, s * 1.5, s * .55); ctx.fill();
+    ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(lx - s * 1.5, -s * 1.15 - lift, s * 3, s * .3);
+    ctx.fillStyle = '#cfd8e3'; rr(lx - s * 1.9, -s * .45 - lift, s * 3.8, s * .45, s * .2); ctx.fill();
+    // hockey sock (shin) with stripes
+    ctx.fillStyle = JERSEY; rr(lx - s * 1.25, -s * 6.6 - lift * .5, s * 2.5, s * 4.9, s * .6); ctx.fill();
+    ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(lx - s * 1.25, -s * 5.2 - lift * .5, s * 2.5, s * .55);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(lx - s * 1.25, -s * 4.5 - lift * .5, s * 2.5, s * .3);
+    ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(lx - s * 1.25, -s * 4.0 - lift * .5, s * 2.5, s * .55);
+  }
+  // breezers (hockey pants)
+  ctx.fillStyle = PANTS; rr(-s * 3.9, -s * 9.6 - bob, s * 7.8, s * 3.9, s * 1.3); ctx.fill();
+  ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(-s * 3.9, -s * 9.0 - bob, s * .7, s * 2.9); ctx.fillRect(s * 3.2, -s * 9.0 - bob, s * .7, s * 2.9);
+  ctx.fillStyle = '#2a2a2a'; ctx.fillRect(-s * .15, -s * 7.6 - bob, s * .3, s * 1.8);
+  // jersey hem peeking under the bust
+  ctx.fillStyle = JERSEY; rr(-s * 4.1, -s * 11 - bob, s * 8.2, s * 2.1, s * .6); ctx.fill();
+  ctx.fillStyle = JERSEY_TRIM; ctx.fillRect(-s * 4.1, -s * 9.75 - bob, s * 8.2, s * .55);
   ctx.rotate(-lean);
   // head
-  const hh = s * 16;                 // emote bust: helmet + head + shoulders
-  const hb = -s * 3.3 - bob;          // bust's flat bottom sits at his waist
+  const hh = s * 13.5;               // emote bust: helmet + head + shoulders
+  const hb = -s * 9.9 - bob;          // bust's flat bottom sits on the jersey hem
   const head = heads[face] && heads[face].ok ? heads[face] : heads.happy;
   if (head.ok) {
     const iw = head.naturalWidth, ih = head.naturalHeight, padB = Math.round(ih * 14 / 328);
     const sh = ih - padB, hw = hh * iw / ih, dh = hh * sh / ih; // drop the outline under the flat cut
-    let rot = lean * .4 + Math.sin(time * 2.3) * .02, dx = 0, dy = 0, sc = 1 + facePop * 1.0;
+    let rot = lean + Math.sin(time * 2.3) * .02, dx = 0, dy = 0, sc = 1 + facePop * 1.0;
     if (face === 'laugh' || face === 'cheer') { dy = -Math.abs(Math.sin(time * 10)) * s * 1.1; sc *= 1.06; rot += Math.sin(time * 9) * .05; }
     else if (face === 'shock' || face === 'angry') { dx = Math.sin(time * 45) * s * .45; }
     else if (face === 'cry') { dy = Math.sin(time * 20) * s * .25; }
@@ -695,7 +707,7 @@ function drawTyson() {
   } else drawCartoonHead(lean * s * 6, -s * 6.9 - bob, s * 11.5);
   if (t.stun > 0) { ctx.font = `${s * 3}px sans-serif`; ctx.fillText('💫', Math.sin(time * 12) * s * 2, hb - hh * 1.0); }
   if (t.rush > 0) { ctx.font = `${s * 2.8}px sans-serif`; ctx.fillText('🧁', s * 7.2, hb - hh * .85 + Math.sin(time * 6) * s); }
-  drawStick(); // always on top so it never hides behind the big emote bust
+  if (face !== 'cheer') drawStick(); // on top so the big bust never hides it; fists-up cheer drops it
   ctx.restore();
 }
 
