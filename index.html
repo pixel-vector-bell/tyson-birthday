@@ -96,7 +96,7 @@
     <div class="overlay hidden" id="overScreen">
       <div class="card">
         <h2>🎂 Happy Birthday, Tyson! 🎂</h2>
-        <img class="head" src="head_tyson.png" alt="Tyson" onerror="this.style.display='none'">
+        <img class="head" id="overHead" src="head_tyson.png" alt="Tyson" onerror="this.style.display='none'">
         <div class="final" id="finalScore">0</div>
         <p id="finalGoals" style="font-weight:900;font-size:18px;margin:0">GOALS!</p>
         <p id="finalSub"></p>
@@ -127,10 +127,22 @@ let W = 0, H = 0, DPR = 1, SC = 4, OX = 0, OY = 0;
 const RW = 100, RH = 160, CR = 14; // rink world size + corner radius
 const GOAL_Y = 16, POST_L = 43, POST_R = 57, NET_BACK = 10.5, GOALIE_Y = 19.5;
 
-const head = new Image(); let headOk = false;
-head.onload = () => { headOk = true; };
-head.onerror = () => { headOk = false; $('startHead').style.display = 'none'; };
-head.src = 'head_tyson.png';
+// Tyson's face changes with what's happening: happy, determined, cheer, shock, sad
+const FACES = { happy: 'head_tyson.png', determined: 'head_tyson_determined.png', cheer: 'head_tyson_cheer.png', shock: 'head_tyson_shock.png', sad: 'head_tyson_sad.png' };
+const heads = {};
+for (const k in FACES) { const im = new Image(); im.ok = false; im.onload = () => { im.ok = true; }; im.src = FACES[k]; heads[k] = im; }
+heads.happy.onerror = () => { $('startHead').style.display = 'none'; };
+let face = 'happy', facePop = 0;
+function setFace(f) { if (f !== face) { face = f; facePop = 0.18; } }
+function pickFace() {
+  if (!tyson) return 'happy';
+  if (state === 'play' && puck && puck.scored && pause > 0) return 'cheer';
+  if (tyson.stun > 0 || tyson.shockT > 0) return 'shock';
+  if (tyson.sadT > 0) return 'sad';
+  if (tyson.cheerT > 0 || tyson.rush > 0) return 'cheer';
+  if (state === 'play' && puck && puck.owner === tyson) return 'determined';
+  return 'happy';
+}
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -223,7 +235,7 @@ function keepOutOfNet(o, r) {
 let state = 'start', time = 0, clock = GAME_TIME, goals = 0, best = +(localStorage.getItem('tyson_best') || 0);
 let tyson, puck, goalie, defs, cupcake, cupTimer, particles, floaters, pause, lamp, shake, hatTrickDone, shots, saves, cupsEaten, lastSec;
 
-function newTyson() { return { x: 50, y: 128, vx: 0, vy: 0, face: -Math.PI / 2, dirX: 1, stun: 0, rush: 0, r: 4, stride: 0, shootAnim: 0 }; }
+function newTyson() { return { x: 50, y: 128, vx: 0, vy: 0, face: -Math.PI / 2, dirX: 1, stun: 0, rush: 0, r: 4, stride: 0, shootAnim: 0, sadT: 0, shockT: 0, cheerT: 0 }; }
 function newDef(i) { const spots = [[35, 62], [65, 62], [50, 45], [50, 92]]; const s = spots[i % 4]; return { x: s[0], y: s[1], vx: 0, vy: 0, r: 3.8, cool: 0.8, hold: 0, dirX: 1, stride: rand(0, 6), idx: i, dumpX: rand(15, 85) }; }
 
 function resetGame() {
@@ -308,6 +320,7 @@ function endGame() {
   sfx.buzzer();
   if (goals > best) { best = goals; localStorage.setItem('tyson_best', best); }
   $('finalScore').textContent = goals;
+  $('overHead').src = goals >= 3 ? FACES.cheer : goals === 0 ? FACES.sad : FACES.happy;
   const msgs = [[0, 'The penguins ate all the cake! Try again! 🐧'], [2, 'Mammoth-sized effort! 🦣'], [1, 'On the board, birthday boy!'], [3, 'HAT TRICK! Hats off to Tyson! 🎩'], [5, 'Birthday sniper! 🎯'], [8, 'All-Star birthday! ⭐'], [12, 'Hall of Fame birthday! 🏆']];
   let m = msgs[0][1]; for (const [s, t] of msgs) if (goals >= s) m = t;
   $('finalGoals').textContent = goals === 1 ? 'GOAL!' : 'GOALS!';
@@ -356,7 +369,7 @@ function doShoot(req) {
   }
 }
 function stealFrom(d) {
-  puck.owner = tyson; d.cool = 1.3; d.hold = 0; sfx.steal();
+  puck.owner = tyson; d.cool = 1.3; d.hold = 0; sfx.steal(); tyson.cheerT = .8; tyson.sadT = 0;
   floater(tyson.x, tyson.y - 16, pick(['Stolen!', 'Poke check!', 'Mine!', 'Nice steal!']), '#ffd23c');
 }
 
@@ -392,7 +405,7 @@ function update(dt) {
 
   // ---- Tyson ----
   const iv = tyson.stun > 0 ? { x: 0, y: 0 } : inputVec();
-  tyson.stun = Math.max(0, tyson.stun - dt); tyson.rush = Math.max(0, tyson.rush - dt); tyson.shootAnim = Math.max(0, tyson.shootAnim - dt);
+  tyson.stun = Math.max(0, tyson.stun - dt); tyson.rush = Math.max(0, tyson.rush - dt); tyson.sadT = Math.max(0, tyson.sadT - dt); tyson.shockT = Math.max(0, tyson.shockT - dt); tyson.cheerT = Math.max(0, tyson.cheerT - dt); tyson.shootAnim = Math.max(0, tyson.shootAnim - dt);
   const maxS = (tyson.rush > 0 ? 64 : 46) * (puck.owner === tyson ? 0.92 : 1);
   const ilen = Math.hypot(iv.x, iv.y);
   const k = Math.min(1, dt * (ilen > 0 ? 5 : 1.4));
@@ -437,7 +450,7 @@ function update(dt) {
     // check Tyson
     if (puck.owner === tyson && d.cool <= 0 && dist(d, tyson) < 7 && tyson.stun <= 0) {
       puck.owner = null; const a = rand(0, 6.28); puck.vx = Math.cos(a) * 55 + d.vx * .6; puck.vy = Math.sin(a) * 55 + d.vy * .6; puck.cool = .35;
-      tyson.stun = .45; d.cool = 1.1; tyson.vx += (tyson.x - d.x) * 6; tyson.vy += (tyson.y - d.y) * 6; sfx.bonk();
+      tyson.stun = .45; tyson.sadT = 1.4; d.cool = 1.1; tyson.vx += (tyson.x - d.x) * 6; tyson.vy += (tyson.y - d.y) * 6; sfx.bonk();
       floater(tyson.x, tyson.y - 16, pick(['Bonk! 💫', 'Oof!', 'Hey!', 'Checked! 🐧']), '#ff9b9b');
     }
     // Tyson skating into a puck-carrying penguin can strip it
@@ -481,7 +494,7 @@ function update(dt) {
       // goal line crossing between the posts
       if (py >= GOAL_Y && puck.y < GOAL_Y && puck.x > POST_L + .8 && puck.x < POST_R - .8) { puck.scored = true; puck.y = GOAL_Y - .5; scoreGoal(); return; }
       // posts
-      for (const px of [POST_L, POST_R]) { const dx = puck.x - px, dy = puck.y - GOAL_Y, d = Math.hypot(dx, dy); if (d < 1.9) { const nx = dx / d, ny = dy / d, vn = puck.vx * nx + puck.vy * ny; if (vn < 0) { puck.vx -= 1.7 * vn * nx; puck.vy -= 1.7 * vn * ny; puck.x = px + nx * 1.9; puck.y = GOAL_Y + ny * 1.9; if (Math.abs(vn) > 40) { sfx.post(); floater(px, GOAL_Y + 6, 'PING! Post!', '#ffd23c'); } } } }
+      for (const px of [POST_L, POST_R]) { const dx = puck.x - px, dy = puck.y - GOAL_Y, d = Math.hypot(dx, dy); if (d < 1.9) { const nx = dx / d, ny = dy / d, vn = puck.vx * nx + puck.vy * ny; if (vn < 0) { puck.vx -= 1.7 * vn * nx; puck.vy -= 1.7 * vn * ny; puck.x = px + nx * 1.9; puck.y = GOAL_Y + ny * 1.9; if (Math.abs(vn) > 40) { sfx.post(); floater(px, GOAL_Y + 6, 'PING! Post!', '#ffd23c'); tyson.shockT = 1.1; } } } }
       // net box from behind / sides
       if (puck.x > POST_L - .6 && puck.x < POST_R + .6 && puck.y > NET_BACK - 2 && puck.y < GOAL_Y) {
         if (py < NET_BACK - 2 + .1 || puck.y < NET_BACK) { puck.y = NET_BACK - 2.1; puck.vy = -Math.abs(puck.vy) * .4; }
@@ -491,11 +504,11 @@ function update(dt) {
       const gdx = puck.x - goalie.x, gdy = (puck.y - goalie.y) * 1.25, gd = Math.hypot(gdx, gdy);
       if (gd < 5.4) {
         const v = Math.hypot(puck.vx, puck.vy);
-        if (v < 45 || (v < 88 && Math.random() < .3)) { goalie.cover = .9; puck.vx = puck.vy = 0; if (v > 30) { saves++; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['Save!', 'Glove save!', 'Robbed!']), '#9fd0ff'); goalie.save = .6; sfx.save(); } break; }
+        if (v < 45 || (v < 88 && Math.random() < .3)) { goalie.cover = .9; puck.vx = puck.vy = 0; if (v > 30) { saves++; tyson.sadT = 1.3; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['Save!', 'Glove save!', 'Robbed!']), '#9fd0ff'); goalie.save = .6; sfx.save(); } break; }
         const nx = gdx / gd, ny = gdy / gd, vn = puck.vx * nx + puck.vy * ny;
         if (vn < 0) { puck.vx -= 1.6 * vn * nx; puck.vy -= 1.6 * vn * ny; puck.vx *= .55; puck.vy *= .55; puck.vy = Math.abs(puck.vy) + 15; }
         puck.x = goalie.x + nx * 5.5; puck.y = goalie.y + ny * 5.5 / 1.25;
-        saves++; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['SAVE!', 'Denied! 🐧', 'Pad save!', 'Not today!']), '#9fd0ff');
+        saves++; tyson.sadT = 1.3; if (goalie.save <= 0) floater(goalie.x, goalie.y - 11, pick(['SAVE!', 'Denied! 🐧', 'Pad save!', 'Not today!']), '#9fd0ff');
         goalie.save = .6; sfx.save(); sparks(puck.x, puck.y, 10, ['#fff', '#9fd0ff'], 30);
         break;
       }
@@ -510,7 +523,7 @@ function update(dt) {
   if (!cupcake) { cupTimer -= dt; if (cupTimer <= 0) { cupcake = { x: rand(14, 86), y: rand(40, 130), t: 0 }; } }
   else {
     cupcake.t += dt;
-    if (dist(cupcake, tyson) < 6) { tyson.rush = 6; cupsEaten++; sfx.cupcake(); floater(tyson.x, tyson.y - 16, 'SUGAR RUSH! 🧁', '#ff7eb6'); sparks(cupcake.x, cupcake.y, 20, ['#ff7eb6', '#ffd23c', '#fff'], 30); cupcake = null; cupTimer = rand(10, 16); updateHud(); }
+    if (dist(cupcake, tyson) < 6) { tyson.rush = 6; tyson.sadT = 0; cupsEaten++; sfx.cupcake(); floater(tyson.x, tyson.y - 16, 'SUGAR RUSH! 🧁', '#ff7eb6'); sparks(cupcake.x, cupcake.y, 20, ['#ff7eb6', '#ffd23c', '#fff'], 30); cupcake = null; cupTimer = rand(10, 16); updateHud(); }
     else if (cupcake.t > 9) { cupcake = null; cupTimer = rand(6, 10); }
   }
   if (tyson.rush > 0 && Math.random() < dt * 2) updateHud();
@@ -650,10 +663,33 @@ function drawTyson() {
   // head
   const hh = s * 11.5;
   const hb = -s * 6.9 - bob;
-  if (headOk) {
+  const head = heads[face] && heads[face].ok ? heads[face] : heads.happy;
+  if (head.ok) {
     const hw = hh * head.naturalWidth / head.naturalHeight;
-    ctx.save(); ctx.translate(lean * s * 6, hb); ctx.rotate(lean * .5 + Math.sin(time * 2.3) * .03);
+    // each face gets its own little head motion so the mood reads at a glance
+    let rot = lean * .5 + Math.sin(time * 2.3) * .03, dx = 0, dy = 0, sc = 1 + facePop * 1.2;
+    if (face === 'cheer') { dy = -Math.abs(Math.sin(time * 10)) * s * 1.2; sc *= 1.08; rot += Math.sin(time * 9) * .08; }
+    else if (face === 'shock') { dx = Math.sin(time * 45) * s * .5; sc *= 1.05; }
+    else if (face === 'sad') { dy = s * .8; rot = -.16 * (t.dirX || 1); sc *= .97; }
+    else if (face === 'determined') { rot += .08 * (t.dirX || 1); dx = (t.dirX || 1) * s * .4; }
+    ctx.save(); ctx.translate(lean * s * 6 + dx, hb + dy); ctx.rotate(rot); ctx.scale(sc, sc);
     ctx.drawImage(head, -hw / 2, -hh * .94, hw, hh); ctx.restore();
+    ctx.textAlign = 'center';
+    if (face === 'shock' && t.stun <= 0) { ctx.font = `900 ${s * 3}px sans-serif`; ctx.fillText('‼️', -s * 5.5, hb - hh * .75); ctx.font = `${s * 2.2}px sans-serif`; ctx.fillText('💦', s * 5.2, hb - hh * .6); }
+    if (face === 'sad') {
+      ctx.font = `${s * 2.2}px sans-serif`; ctx.fillText('💧', s * 4.6, hb - hh * .35 + (time * 10 % 4) * s * .5);
+      // tiny rain cloud over his head
+      const cy = hb - hh * 1.25, cx = Math.sin(time * 2) * s * .6;
+      ctx.fillStyle = '#7d8796'; for (const [ox, oy, r] of [[-2.2, .3, 1.7], [0, -.6, 2.2], [2.2, .3, 1.7], [0, .8, 1.9]]) { ctx.beginPath(); ctx.arc(cx + ox * s, cy + oy * s, r * s, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = '#5aa9e6'; ctx.lineWidth = s * .35; ctx.lineCap = 'round';
+      for (let i = -1; i <= 1; i++) { const ry = ((time * 14 + i * 1.7) % 1.4) * s; ctx.beginPath(); ctx.moveTo(cx + i * 1.6 * s, cy + 2.4 * s + ry); ctx.lineTo(cx + i * 1.6 * s - s * .3, cy + 3.3 * s + ry); ctx.stroke(); }
+    }
+    if (face === 'determined' && Math.hypot(t.vx, t.vy) > 12) {
+      ctx.globalAlpha = .55 + Math.sin(time * 12) * .25; ctx.font = `${s * 2.2}px sans-serif`;
+      ctx.fillText('💨', -(t.dirX || 1) * s * 5.6, hb - hh * .3); ctx.globalAlpha = 1;
+    }
+    if (face === 'determined') { ctx.font = `${s * 2}px sans-serif`; ctx.fillText('🔥', (t.dirX || 1) * s * 5.2, hb - hh * .78 + Math.sin(time * 10) * s * .3); }
+    if (face === 'cheer') { ctx.font = `${s * 2.4}px sans-serif`; ctx.fillText('✨', -s * 5.6, hb - hh * .8 + Math.sin(time * 8) * s); ctx.fillText('✨', s * 5.6, hb - hh * .5 - Math.sin(time * 8) * s); }
   } else drawCartoonHead(lean * s * 6, hb, hh);
   if (t.stun > 0) { ctx.font = `${s * 3}px sans-serif`; ctx.fillText('💫', Math.sin(time * 12) * s * 2, hb - hh * .95); }
   if (t.rush > 0) { ctx.font = `${s * 2.6}px sans-serif`; ctx.fillText('🧁', s * 5, hb - hh * .8 + Math.sin(time * 6) * s); }
@@ -803,7 +839,7 @@ function draw() {
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  update(dt); draw(); requestAnimationFrame(frame);
+  update(dt); facePop = Math.max(0, facePop - dt); setFace(pickFace()); draw(); requestAnimationFrame(frame);
 }
 resetGame(); state = 'start';
 requestAnimationFrame(frame);
